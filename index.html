@@ -4,9 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shelly Palmer's Claude Code Project Setup - Programmer's Guide v4.0</title>
+    <title>Shelly Palmer's Claude Code Project Setup - Programmer's Guide v5.0</title>
     <meta name="description"
-        content="Comprehensive guide for AI-assisted development with Claude Code - Version 4.0 with hooks, modular rules, and auto-memory">
+        content="Comprehensive guide for AI-assisted development with Claude Code - Version 5.0 (December 2026): install, CLAUDE.md, rules, hooks, skills, subagents, plugins and models">
     <meta name="author" content="Shelly Palmer">
     <style>
         :root {
@@ -456,10 +456,10 @@
 <body>
     <header>
         <div class="container">
-            <div class="version-badge">Version 4.0</div>
+            <div class="version-badge">Version 5.0 &middot; December 2026</div>
             <h1>Claude Code Project Setup</h1>
             <p class="subtitle">Programmer's Guide for AI-Assisted Development</p>
-            <p class="author">by <a href="https://shellypalmer.com/ai" target="_blank">Shelly Palmer</a></p>
+            <p class="author">by <a href="https://shellypalmer.com/ai" target="_blank" rel="noopener">Shelly Palmer</a></p>
         </div>
     </header>
 
@@ -467,12 +467,13 @@
         <div class="nav-container">
             <ul id="navMenu">
                 <li><a href="#overview">Overview</a></li>
+                <li><a href="#install">Install</a></li>
                 <li><a href="#quickstart">Quick Start</a></li>
                 <li><a href="#whats-new">What's New</a></li>
                 <li><a href="#files">Files</a></li>
+                <li><a href="#memory">Memory</a></li>
                 <li><a href="#hooks">Hooks</a></li>
-                <li><a href="#rules">Rules</a></li>
-                <li><a href="#plugins">Plugins</a></li>
+                <li><a href="#skills">Skills &amp; Agents</a></li>
                 <li><a href="#workflow">Workflow</a></li>
                 <li><a href="#reference">Reference</a></li>
             </ul>
@@ -491,37 +492,60 @@
         <section id="overview">
             <h2>Overview</h2>
 
-            <p>The <code>setup-claude-project.sh</code> script creates an optimized, language-agnostic project structure
-                for development with Claude Code. Version 4.0 takes advantage of mature Claude Code features: hooks,
-                modular rules, path-specific loading, auto-memory, and agent teams.</p>
+            <p>The <code>setup-claude-project.sh</code> script creates a lean, language-agnostic project structure
+                for Claude Code. It is the companion to my article
+                <a href="https://shellypalmer.com/2026/01/how-to-install-claude-code/" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">How to Install and Setup Claude Code</a>.
+                Version 5.0 brings the scaffold in line with Claude Code as of December 2026 (v2.1.3xx).</p>
 
             <h3>What This Script Does</h3>
             <ul>
-                <li>Creates a slim, focused CLAUDE.md (~80 lines of project-specific guidance)</li>
-                <li>Scaffolds hooks for shell script fixing and notification alerts</li>
-                <li>Sets up modular rules with path-specific frontmatter</li>
-                <li>Configures permissions and deny rules in settings.json</li>
-                <li>Creates skill definitions with YAML frontmatter</li>
-                <li>Provides a language-agnostic CI/CD pipeline template</li>
-                <li>Initializes git repository with comprehensive commit</li>
+                <li>Creates a focused CLAUDE.md (about 90 lines, well under the recommended 200) with a Commands table Claude uses to verify its work</li>
+                <li>Sets up path-scoped rules in <code>.claude/rules/</code></li>
+                <li>Configures permissions, deny rules and two hooks in <code>.claude/settings.json</code></li>
+                <li>Adds a <code>/commit</code> skill and a read-only <code>code-reviewer</code> subagent</li>
+                <li>Provides a language-agnostic CI pipeline template</li>
+                <li>Optionally initializes a git repository with a first commit</li>
             </ul>
 
             <div class="callout callout-success">
-                <strong>Philosophy:</strong> v4.0 embraces Claude Code's mature feature set. Hooks replace manual
-                warnings, modular rules replace monolithic docs, auto-memory replaces session logs, and agent teams
-                replace loop plugins. Your CLAUDE.md stays lean and project-specific.
+                <strong>Philosophy:</strong> Claude Code works well out of the box. A small amount of structure
+                (instructions, rules, a way to verify its own work) turns it into a collaborator that remembers how
+                your project works. Keep CLAUDE.md short and specific, and add to it every time Claude makes a
+                mistake you want it to learn from.
             </div>
+        </section>
+
+        <!-- INSTALL -->
+        <section id="install">
+            <h2>Install Claude Code</h2>
+
+            <p>Use the native installer. The npm package was deprecated in January 2026 (v2.1.15). Native installs
+                update themselves in the background.</p>
+
+            <pre><code># macOS, Linux, WSL
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Windows PowerShell
+irm https://claude.ai/install.ps1 | iex
+
+# Or a package manager (these do not auto-update)
+brew install --cask claude-code
+winget install Anthropic.ClaudeCode
+
+# Check the install
+claude --version
+claude doctor</code></pre>
+
+            <p>Claude Code also runs in the Desktop app, VS Code, JetBrains, the web (claude.ai/code) and mobile.
+                The project files this script creates work the same way on every surface.</p>
         </section>
 
         <!-- QUICK START -->
         <section id="quickstart">
             <h2>Quick Start</h2>
 
-            <h3>Installation</h3>
             <pre><code># Download the script
 curl -O https://raw.githubusercontent.com/s220284/claude-code-setup/main/setup-claude-project.sh
-
-# Make it executable
 chmod +x setup-claude-project.sh
 
 # Run it
@@ -531,63 +555,61 @@ chmod +x setup-claude-project.sh
 ./setup-claude-project.sh</code></pre>
 
             <h3>After Setup</h3>
-            <pre><code># Navigate to your project
-cd MyProject
+            <pre><code>cd MyProject
 
-# Customize rules for your language
-edit .claude/rules/code-style.md
-edit .claude/rules/testing.md
-
-# Let Claude analyze your codebase
+# 1. Fill in the Commands table in CLAUDE.md (install, test, lint, run)
+# 2. Customize .claude/rules/ for your language
+# 3. Start Claude Code and let it study the codebase
 claude
-> /init
-
-# Claude automatically loads CLAUDE.md and rules at session start</code></pre>
+&gt; /init</code></pre>
 
             <div class="callout callout-info">
-                <strong>Pro Tip:</strong> Run <code>/init</code> after setup to let Claude analyze your codebase and
-                generate additional project-specific instructions that complement the scaffolded rules.
+                <strong>Tip:</strong> Running the script on an existing project is safe. It skips CLAUDE.md,
+                PROJECT_STATE.md, .gitignore and the CI file if they already exist.
             </div>
         </section>
 
         <!-- WHAT'S NEW -->
         <section id="whats-new">
-            <h2>What's New in v4.0</h2>
+            <h2>What's New in v5.0</h2>
 
             <div class="grid">
                 <div class="card">
-                    <h4><span class="badge badge-new">New</span> Hooks System</h4>
-                    <p>Scaffolded PostToolUse hook auto-fixes shell script line endings and permissions. Notification
-                        hook sends macOS alerts when Claude needs attention.</p>
+                    <h4><span class="badge badge-new">Fixed</span> Imports</h4>
+                    <p>CLAUDE.md imports use <code>@path/to/file</code>. v4.0 showed <code>@import</code>, which is
+                        not a Claude Code syntax. Rules are no longer imported at all: they load on their own, and
+                        importing a path-scoped rule would load it everywhere.</p>
                 </div>
                 <div class="card">
-                    <h4><span class="badge badge-new">New</span> Modular Rules</h4>
-                    <p><code>.claude/rules/</code> directory with path-specific YAML frontmatter. Rules load
-                        automatically when working in matching directories.</p>
+                    <h4><span class="badge badge-new">New</span> Subagents</h4>
+                    <p>A sample <code>.claude/agents/code-reviewer.md</code> with <code>tools</code> and
+                        <code>model</code> frontmatter. Built-in agents are Explore, Plan and general-purpose.</p>
                 </div>
                 <div class="card">
-                    <h4><span class="badge badge-new">New</span> Auto-Memory</h4>
-                    <p>Claude Code's built-in memory handles session continuity. SESSION_LOG.md and CONTINUATION_GUIDE.md
-                        are no longer needed.</p>
+                    <h4><span class="badge badge-new">New</span> Skills Replace Commands</h4>
+                    <p>Custom commands are merged into skills. <code>/commit</code> now uses
+                        <code>disable-model-invocation</code> and <code>allowed-tools</code>.
+                        Old <code>.claude/commands/</code> files still work.</p>
                 </div>
                 <div class="card">
-                    <h4><span class="badge badge-new">New</span> Agent Teams</h4>
-                    <p>Agent teams (experimental) are the new direction for multi-agent workflows, replacing loop-based
-                        plugins like ralph-loop.</p>
+                    <h4><span class="badge badge-new">New</span> Built-in Review</h4>
+                    <p><code>/code-review</code>, <code>/simplify</code> and <code>/security-review</code> ship with
+                        Claude Code. Plugin commands are namespaced, e.g.
+                        <code>/commit-commands:commit-push-pr</code>.</p>
                 </div>
                 <div class="card">
-                    <h4><span class="badge badge-new">New</span> Language-Agnostic</h4>
-                    <p>All Python-specific references removed. Generic placeholders work with any tech stack &mdash;
-                        customize for your language.</p>
+                    <h4><span class="badge badge-new">New</span> Long-Running Work</h4>
+                    <p><code>/goal</code>, <code>/loop</code>, <code>/schedule</code>, background agents, worktrees and
+                        workflows replace the v4.0 "agent teams" note. Agent teams remain experimental.</p>
                 </div>
                 <div class="card">
-                    <h4><span class="badge badge-new">New</span> Skill Frontmatter</h4>
-                    <p>Skills now use YAML frontmatter (<code>name</code>, <code>description</code>,
-                        <code>user-invocable</code>) for proper registration with Claude Code.</p>
+                    <h4><span class="badge badge-new">Fixed</span> Portability</h4>
+                    <p>The script and the shell-fixer hook now run on Linux as well as macOS, and project names or
+                        descriptions with <code>/</code>, <code>&amp;</code> or <code>|</code> no longer break setup.</p>
                 </div>
             </div>
 
-            <h3>Files Changed in v4.0</h3>
+            <h3>Files Changed in v5.0</h3>
             <div class="table-wrapper">
                 <table>
                     <tr>
@@ -595,35 +617,26 @@ claude
                         <th>Details</th>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-removed">Removed</span> SESSION_LOG.md</td>
-                        <td>Auto-memory handles session continuity</td>
+                        <td><span class="badge badge-new">Added</span> .claude/agents/code-reviewer.md</td>
+                        <td>Read-only review subagent (Read, Grep, Glob, Bash; Sonnet)</td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-removed">Removed</span> CONTINUATION_GUIDE.md</td>
-                        <td>Generic content Claude already knows</td>
+                        <td><span class="badge badge-new">Added</span> Commands table in CLAUDE.md</td>
+                        <td>Gives Claude the test, lint and run commands it needs to verify its work</td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-removed">Removed</span> ralph-loop plugin</td>
-                        <td>Agent teams are the new direction</td>
+                        <td><span class="badge badge-new">Changed</span> settings.json</td>
+                        <td>Hook matcher <code>Write|Edit</code>; deny rules for <code>*.pem</code> and <code>*.key</code>; Linux notification fallback</td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-new">Added</span> .claude/rules/</td>
-                        <td>Modular, path-specific rule files</td>
+                        <td><span class="badge badge-removed">Removed</span> settings.local.json stub</td>
+                        <td>Claude Code creates it when needed and adds it to your global git excludes</td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-new">Added</span> .claude/settings.local.json</td>
-                        <td>Personal overrides, gitignored</td>
-                    </tr>
-                    <tr>
-                        <td><span class="badge badge-new">Added</span> Hooks in settings.json</td>
-                        <td>PostToolUse shell fixer, Notification alerts</td>
+                        <td><span class="badge badge-removed">Removed</span> .claude/hooks/ folder</td>
+                        <td>The scaffolded hooks are inline in settings.json; create the folder when you write hook scripts</td>
                     </tr>
                 </table>
-            </div>
-
-            <div class="callout callout-success">
-                <strong>Result:</strong> Leaner project scaffold that leverages Claude Code's mature features. CLAUDE.md
-                is under 100 lines, focused entirely on project-specific guidance.
             </div>
         </section>
 
@@ -631,84 +644,124 @@ claude
         <section id="files">
             <h2>Files Created</h2>
 
-            <p>v4.0 creates a focused set of files, each with a clear purpose:</p>
-
-            <h3>Core Documentation</h3>
-
             <div class="card">
                 <h4>CLAUDE.md <span class="badge badge-required">Required</span></h4>
-                <p><strong>Purpose:</strong> Main session reference &mdash; auto-loaded by Claude Code</p>
-                <p>Contains (~80 lines):</p>
+                <p><strong>Purpose:</strong> Main instructions, loaded at the start of every session.</p>
                 <ul>
-                    <li>Cloud-first development warning</li>
-                    <li>Engineering requirements (Three Pillars)</li>
-                    <li>Modular documentation references (<code>@import</code> syntax)</li>
-                    <li>Session continuity with auto-memory note</li>
-                    <li>Project structure diagram</li>
-                    <li>Available skills &amp; plugins table</li>
+                    <li>Cloud-first development rules</li>
+                    <li>Engineering requirements (Three Pillars) and a verify-your-work instruction</li>
+                    <li>Commands table (install, test, lint, run) for you to fill in</li>
+                    <li>Pointers to rules and memory, plus <code>@PROJECT_STATE.md</code> so the status file loads too</li>
+                    <li>Project structure and available skills, agents and plugins</li>
                 </ul>
+                <p>Check it into git and treat it as a living document. Run <code>/doctor prompt-audit</code> now and
+                    then to find instructions that are stale or contradictory.</p>
             </div>
 
             <div class="card">
-                <h4>PROJECT_STATE.md <span class="badge badge-required">Required</span></h4>
-                <p><strong>Purpose:</strong> Current system status snapshot</p>
-                <p>Tracks component health, production state, critical files, recent changes, and known issues.
-                    Update after completing features.</p>
+                <h4>PROJECT_STATE.md</h4>
+                <p><strong>Purpose:</strong> Human-readable status snapshot: what is running, what is deployed,
+                    what version is live, known issues. Update it after features ship.</p>
             </div>
 
-            <h3>Configuration</h3>
+            <div class="card">
+                <h4>CLAUDE.local.md (optional, gitignored)</h4>
+                <p><strong>Purpose:</strong> Your personal notes for this project. It loads after CLAUDE.md and
+                    exists only in the worktree where you create it.</p>
+            </div>
 
             <div class="card">
                 <h4>.claude/settings.json</h4>
-                <p><strong>Purpose:</strong> Shared project configuration &mdash; permissions, hooks, and MCP servers</p>
+                <p><strong>Purpose:</strong> Shared permissions and hooks, committed to git.</p>
                 <pre><code>{
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": ["Bash(git status)", "Bash(git diff *)", "Bash(git log *)"],
-    "deny": ["Read(.env)", "Read(.env.*)"]
+    "deny": ["Read(.env)", "Read(.env.*)", "Read(**/*.pem)", "Read(**/*.key)"]
   },
-  "hooks": {
-    "PostToolUse": [{ "matcher": "Write", "hooks": [{ "type": "command", "command": "..." }] }],
-    "Notification": [{ "matcher": "", "hooks": [{ "type": "command", "command": "..." }] }]
-  }
+  "hooks": { "PostToolUse": [ ... ], "Notification": [ ... ] }
 }</code></pre>
+                <p>Allow rules in a committed settings.json take effect after each user accepts the workspace-trust
+                    prompt. Personal settings go in <code>.claude/settings.local.json</code>.</p>
             </div>
 
             <div class="card">
-                <h4>.claude/settings.local.json <span class="badge badge-new">New</span></h4>
-                <p><strong>Purpose:</strong> Personal overrides (gitignored)</p>
-                <p>Add your own permissions, MCP servers, or hook overrides without affecting the shared configuration.</p>
+                <h4>.claude/rules/code-style.md and testing.md</h4>
+                <p><strong>Purpose:</strong> Conventions scoped with <code>paths:</code> frontmatter to
+                    <code>src/**</code> and <code>tests/**</code>.</p>
             </div>
-
-            <h3>Rules</h3>
-
-            <div class="card">
-                <h4>.claude/rules/code-style.md <span class="badge badge-new">New</span></h4>
-                <p><strong>Purpose:</strong> Code conventions scoped to <code>src/**</code></p>
-                <p>Uses <code>paths:</code> YAML frontmatter so rules only load when working on source files.</p>
-            </div>
-
-            <div class="card">
-                <h4>.claude/rules/testing.md <span class="badge badge-new">New</span></h4>
-                <p><strong>Purpose:</strong> Testing standards scoped to <code>tests/**</code></p>
-                <p>Uses <code>paths:</code> YAML frontmatter so rules only load when working on test files.</p>
-            </div>
-
-            <h3>Skills</h3>
 
             <div class="card">
                 <h4>.claude/skills/commit/SKILL.md</h4>
-                <p><strong>Purpose:</strong> Commit workflow skill with YAML frontmatter</p>
-                <p>Now includes <code>name</code>, <code>description</code>, and <code>user-invocable: true</code>
-                    frontmatter for proper skill registration.</p>
+                <p><strong>Purpose:</strong> The <code>/commit</code> workflow.</p>
             </div>
 
-            <h3>CI/CD</h3>
+            <div class="card">
+                <h4>.claude/agents/code-reviewer.md <span class="badge badge-new">New</span></h4>
+                <p><strong>Purpose:</strong> A read-only reviewer subagent Claude can delegate to before a commit.</p>
+            </div>
 
             <div class="card">
                 <h4>.github/workflows/ci.yml</h4>
-                <p><strong>Purpose:</strong> Language-agnostic CI pipeline template</p>
-                <p>Contains TODO placeholders for your language-specific setup, install, and test commands.</p>
+                <p><strong>Purpose:</strong> Language-agnostic CI template with TODOs for setup, install and test.</p>
+            </div>
+
+            <h3>Rules</h3>
+            <p>Every <code>.md</code> file in <code>.claude/rules/</code> (subfolders included) loads automatically.
+                A rule without frontmatter loads at session start. A rule with <code>paths:</code> loads when Claude
+                reads or edits a matching file:</p>
+            <pre><code>---
+paths:
+  - "src/api/**"
+  - "src/**/*.{ts,tsx}"
+---
+
+# API Design Rules
+
+- Use RESTful conventions
+- Validate every request body
+- Return consistent error formats</code></pre>
+            <p>Rules that apply to all your projects go in <code>~/.claude/rules/</code>.</p>
+
+            <h3>Imports</h3>
+            <p>CLAUDE.md can pull in other files with <code>@</code> followed by a path. Paths resolve relative to
+                the file that contains the import, and imports can nest up to four levels.</p>
+            <pre><code>See @README.md for the overview and @docs/architecture.md for the design.
+Personal preferences: @~/.claude/my-project-notes.md</code></pre>
+        </section>
+
+        <!-- MEMORY -->
+        <section id="memory">
+            <h2>Memory and Session Continuity</h2>
+
+            <p>Claude Code has two kinds of memory:</p>
+            <div class="table-wrapper">
+                <table>
+                    <tr>
+                        <th>Kind</th>
+                        <th>Who writes it</th>
+                        <th>Where it lives</th>
+                    </tr>
+                    <tr>
+                        <td>Instructions (CLAUDE.md, rules)</td>
+                        <td>You and your team</td>
+                        <td>The repo, <code>~/.claude/CLAUDE.md</code>, <code>~/.claude/rules/</code></td>
+                    </tr>
+                    <tr>
+                        <td>Auto memory</td>
+                        <td>Claude, as it learns your preferences and project facts</td>
+                        <td><code>~/.claude/projects/&lt;project&gt;/memory/</code>, indexed by <code>MEMORY.md</code></td>
+                    </tr>
+                </table>
+            </div>
+            <p>Auto memory is on by default. Use <code>/memory</code> to read, edit or turn it off. The first 200
+                lines of <code>MEMORY.md</code> load at the start of each session, and the folder is shared across
+                worktrees of the same repo.</p>
+
+            <div class="callout callout-info">
+                <strong>Why the script dropped SESSION_LOG.md:</strong> auto memory and PROJECT_STATE.md cover what
+                the log used to do. Teams that want a written history can still keep one; reference it from CLAUDE.md
+                with <code>@SESSION_LOG.md</code>.
             </div>
         </section>
 
@@ -716,266 +769,262 @@ claude
         <section id="hooks">
             <h2>Hooks</h2>
 
-            <p>Claude Code's hook system lets you run commands automatically in response to events. Hooks are configured
-                in <code>.claude/settings.json</code> and execute shell commands when triggered.</p>
+            <p>Hooks run automatically on events in a session. They live in the <code>hooks</code> block of a
+                settings file. A handler can be a shell <code>command</code>, an <code>http</code> endpoint, an MCP
+                tool, a <code>prompt</code> evaluated by a model, or an <code>agent</code> (experimental).</p>
 
-            <h3>How Hooks Work</h3>
-
-            <p>Hooks fire on specific events during a Claude Code session:</p>
-
+            <h3>Most Useful Events</h3>
             <div class="table-wrapper">
                 <table>
                     <tr>
                         <th>Event</th>
                         <th>When It Fires</th>
-                        <th>Use Cases</th>
+                        <th>Typical Use</th>
+                    </tr>
+                    <tr>
+                        <td><code>SessionStart</code></td>
+                        <td>A session starts or resumes</td>
+                        <td>Load context, check environment</td>
+                    </tr>
+                    <tr>
+                        <td><code>UserPromptSubmit</code></td>
+                        <td>Before Claude sees your prompt</td>
+                        <td>Add context, block sensitive input</td>
                     </tr>
                     <tr>
                         <td><code>PreToolUse</code></td>
-                        <td>Before a tool executes</td>
-                        <td>Validation, blocking dangerous operations</td>
+                        <td>Before a tool runs</td>
+                        <td>Validate or block risky commands</td>
+                    </tr>
+                    <tr>
+                        <td><code>PermissionRequest</code></td>
+                        <td>A permission prompt is about to show</td>
+                        <td>Auto-approve or deny by policy</td>
                     </tr>
                     <tr>
                         <td><code>PostToolUse</code></td>
-                        <td>After a tool executes</td>
-                        <td>Auto-formatting, file fixing, notifications</td>
+                        <td>After a tool succeeds</td>
+                        <td>Format, lint, fix files</td>
                     </tr>
                     <tr>
                         <td><code>Notification</code></td>
-                        <td>When Claude sends a notification</td>
-                        <td>System alerts, sound cues, integrations</td>
+                        <td>Claude needs your attention</td>
+                        <td>Desktop or phone alerts</td>
+                    </tr>
+                    <tr>
+                        <td><code>Stop</code> / <code>SubagentStop</code></td>
+                        <td>Claude or a subagent finishes</td>
+                        <td>Run tests, keep Claude going until they pass</td>
+                    </tr>
+                    <tr>
+                        <td><code>PreCompact</code> / <code>SessionEnd</code></td>
+                        <td>Before compaction / at exit</td>
+                        <td>Save notes, clean up</td>
                     </tr>
                 </table>
             </div>
-
-            <p>Each hook entry has a <code>matcher</code> (which tool or pattern to match) and an array of hook
-                commands to run.</p>
+            <p>There are more than thirty events in all, including worktree, file-change, subagent and model-switch
+                events. See the <a href="https://code.claude.com/docs/en/hooks" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">hooks reference</a>.
+                A matcher of <code>""</code> or <code>*</code> matches everything; <code>Write|Edit</code> matches
+                either tool exactly; anything else is a regular expression.</p>
 
             <h3>Scaffolded Hooks</h3>
 
             <div class="card">
-                <h4>Shell Script Fixer (PostToolUse)</h4>
-                <p><strong>Matcher:</strong> <code>Write</code></p>
-                <p>Automatically fixes CRLF line endings and sets executable permissions on <code>.sh</code> files
-                    whenever Claude writes one. This replaces the manual "Critical: Shell Script Line Endings" warning
-                    from v3.0.</p>
+                <h4>Shell Script Fixer (PostToolUse, <code>Write|Edit</code>)</h4>
+                <p>Strips Windows line endings from any <code>.sh</code> file Claude writes or edits and makes it
+                    executable. Works with BSD and GNU tools.</p>
                 <pre><code>{
-  "matcher": "Write",
+  "matcher": "Write|Edit",
   "hooks": [{
     "type": "command",
-    "command": "jq -r '.tool_input.file_path // empty' | xargs -I{} sh -c 'case \"{}\" in *.sh) sed -i \"\" \"s/\\r$//\" \"{}\" && chmod +x \"{}\" ;; esac'"
+    "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.sh) tr -d '\\r' &lt; \"$f\" &gt; \"$f.tmp\" &amp;&amp; mv \"$f.tmp\" \"$f\" &amp;&amp; chmod +x \"$f\" ;; esac; exit 0"
   }]
 }</code></pre>
             </div>
 
             <div class="card">
                 <h4>Notification Alert (Notification)</h4>
-                <p><strong>Matcher:</strong> <code>""</code> (matches all notifications)</p>
-                <p>Sends a macOS notification when Claude Code needs your attention, so you can work in other apps
-                    while waiting.</p>
-                <pre><code>{
-  "matcher": "",
-  "hooks": [{
-    "type": "command",
-    "command": "osascript -e 'display notification \"Claude Code needs your attention\" with title \"Claude Code\"' 2>/dev/null || true"
-  }]
-}</code></pre>
+                <p>Desktop notification when Claude needs you: <code>osascript</code> on macOS,
+                    <code>notify-send</code> on Linux.</p>
             </div>
 
-            <h3>Adding More Hooks</h3>
-
-            <p>To add your own hooks, edit <code>.claude/settings.json</code> and add entries to the appropriate event
-                array. Examples of useful custom hooks:</p>
-
-            <ul>
-                <li><strong>Auto-format on save:</strong> Run <code>prettier</code> or <code>black</code> after Write</li>
-                <li><strong>Lint check:</strong> Run linter after file modifications</li>
-                <li><strong>Sound alert:</strong> Play a sound on Notification events</li>
-                <li><strong>Slack integration:</strong> Post to a channel when Claude finishes a task</li>
-            </ul>
-
             <div class="callout callout-info">
-                <strong>Tip:</strong> Use <code>.claude/settings.local.json</code> for personal hooks that shouldn't
-                be shared with the team (e.g., sound alerts or personal notification preferences).
+                <strong>Tip:</strong> Type <code>/hooks</code> in a session to see every hook that is active and
+                where it came from.
             </div>
         </section>
 
-        <!-- RULES -->
-        <section id="rules">
-            <h2>Rules</h2>
+        <!-- SKILLS & AGENTS -->
+        <section id="skills">
+            <h2>Skills, Subagents &amp; Plugins</h2>
 
-            <p>The <code>.claude/rules/</code> directory contains modular rule files that Claude loads automatically.
-                Rules can be scoped to specific file paths using YAML frontmatter.</p>
-
-            <h3>How Rules Work</h3>
-
-            <ol>
-                <li>Place <code>.md</code> files in <code>.claude/rules/</code></li>
-                <li>Claude loads all rules at session start</li>
-                <li>Rules with <code>paths:</code> frontmatter only activate when working on matching files</li>
-                <li>Rules without frontmatter apply globally</li>
-            </ol>
-
-            <h3>Path-Specific Rules</h3>
-
-            <p>Use YAML frontmatter with <code>paths:</code> to scope rules to specific directories:</p>
-
+            <h3>Skills</h3>
+            <p>A skill is a folder with a <code>SKILL.md</code> file. You run it with <code>/name</code>, and Claude
+                can also load it on its own when the <code>description</code> matches the task. Skills replaced
+                custom commands; existing <code>.claude/commands/*.md</code> files keep working.</p>
             <pre><code>---
-paths:
-  - "src/**"
+name: commit                       # optional, defaults to the folder name
+description: Create a conventional git commit for the current changes
+disable-model-invocation: true     # only runs when you type /commit
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(git add *) Bash(git commit *)
 ---
 
-# Code Style
+Steps for Claude to follow...</code></pre>
+            <p>Other useful fields: <code>argument-hint</code>, <code>model</code>, <code>effort</code>,
+                <code>context: fork</code> (run in a subagent) and <code>paths</code>. Good candidates for skills
+                are the inner-loop tasks you repeat daily: deploy, test, review, backup.</p>
 
-- Use consistent naming conventions
-- Keep functions focused
-- Use environment variables for configuration</code></pre>
-
-            <p>This rule only loads when Claude is working on files matching <code>src/**</code>.</p>
-
-            <h3>Scaffolded Rules</h3>
-
-            <div class="card">
-                <h4>.claude/rules/code-style.md</h4>
-                <p><strong>Scope:</strong> <code>src/**</code></p>
-                <p>Language-agnostic code conventions: naming, function design, configuration, security.
-                    Customize for your specific language and framework.</p>
-            </div>
-
-            <div class="card">
-                <h4>.claude/rules/testing.md</h4>
-                <p><strong>Scope:</strong> <code>tests/**</code></p>
-                <p>Testing standards: coverage targets, test patterns, mocking strategy.
-                    Customize for your test framework.</p>
-            </div>
-
-            <h3>Adding More Rules</h3>
-
-            <p>Create new <code>.md</code> files in <code>.claude/rules/</code> for different concerns:</p>
-
-            <pre><code># Example: .claude/rules/api-design.md
----
-paths:
-  - "src/api/**"
-  - "src/routes/**"
+            <h3>Subagents</h3>
+            <p>Subagents work in their own context window and report back a summary, which keeps the main session
+                clean. Built in: <strong>Explore</strong> (fast read-only search), <strong>Plan</strong> (research
+                for plan mode) and <strong>general-purpose</strong>. Define your own in
+                <code>.claude/agents/</code>:</p>
+            <pre><code>---
+name: code-reviewer
+description: Reviews the current diff for bugs, missing tests and security problems.
+tools: Read, Grep, Glob, Bash
+model: sonnet          # sonnet, opus, haiku, fable, or inherit
 ---
 
-# API Design Rules
+You are a senior code reviewer. You read; you never edit files...</code></pre>
+            <p>Optional fields include <code>effort</code>, <code>permissionMode</code>, <code>memory</code>,
+                <code>skills</code>, <code>background</code> and <code>isolation: worktree</code>.</p>
 
-- Use RESTful conventions
-- Always validate request bodies
-- Return consistent error formats
-- Include pagination for list endpoints</code></pre>
-
-            <div class="callout callout-info">
-                <strong>Tip:</strong> Reference rules from CLAUDE.md using <code>@import .claude/rules/code-style.md</code>
-                syntax to make the relationship explicit.
+            <h3>Built-in Commands Worth Knowing</h3>
+            <div class="table-wrapper">
+                <table>
+                    <tr>
+                        <th>Command</th>
+                        <th>What It Does</th>
+                    </tr>
+                    <tr>
+                        <td><code>/init</code></td>
+                        <td>Studies the codebase and writes or improves CLAUDE.md</td>
+                    </tr>
+                    <tr>
+                        <td><code>/code-review</code></td>
+                        <td>Reviews the diff or a PR at an effort level; <code>--fix</code> applies findings</td>
+                    </tr>
+                    <tr>
+                        <td><code>/simplify</code></td>
+                        <td>Cleans up changed code for reuse and clarity</td>
+                    </tr>
+                    <tr>
+                        <td><code>/security-review</code></td>
+                        <td>Security review of pending changes</td>
+                    </tr>
+                    <tr>
+                        <td><code>/goal</code></td>
+                        <td>Keeps working until a condition you set is met</td>
+                    </tr>
+                    <tr>
+                        <td><code>/loop</code> / <code>/schedule</code></td>
+                        <td>Repeat a prompt on an interval in the session / run agents in the cloud on a schedule</td>
+                    </tr>
+                    <tr>
+                        <td><code>/rewind</code></td>
+                        <td>Roll code and conversation back to a checkpoint</td>
+                    </tr>
+                    <tr>
+                        <td><code>/memory</code>, <code>/hooks</code>, <code>/mcp</code>, <code>/plugin</code></td>
+                        <td>Inspect and manage memory, hooks, MCP servers and plugins</td>
+                    </tr>
+                </table>
             </div>
-        </section>
 
-        <!-- PLUGINS -->
-        <section id="plugins">
-            <h2>Global Plugins & Skills</h2>
-
-            <p>v4.0 documents available global plugins directly in CLAUDE.md. These are pre-installed capabilities
-                you can use across all projects.</p>
-
-            <h3>Available Global Plugins</h3>
-
+            <h3>Plugins</h3>
+            <p>Plugins bundle skills, agents, hooks and MCP servers. The official marketplace
+                (<code>claude-plugins-official</code>) is added automatically. Browse with <code>/plugin</code>, or
+                install directly:</p>
+            <pre><code>/plugin install commit-commands@claude-plugins-official</code></pre>
             <div class="table-wrapper">
                 <table>
                     <tr>
                         <th>Plugin</th>
-                        <th>Skills/Agents</th>
+                        <th>Commands (namespaced)</th>
                         <th>Purpose</th>
                     </tr>
                     <tr>
                         <td>commit-commands</td>
-                        <td>/commit, /commit-push-pr, /clean_gone</td>
+                        <td><code>/commit-commands:commit</code>, <code>:commit-push-pr</code>, <code>:clean_gone</code></td>
                         <td>Git workflow automation</td>
                     </tr>
                     <tr>
                         <td>feature-dev</td>
-                        <td>/feature-dev</td>
+                        <td><code>/feature-dev:feature-dev</code></td>
                         <td>Guided feature development</td>
                     </tr>
                     <tr>
                         <td>pr-review-toolkit</td>
-                        <td>/review-pr, code-reviewer, silent-failure-hunter, type-design-analyzer</td>
-                        <td>Comprehensive PR review</td>
+                        <td><code>/pr-review-toolkit:review-pr</code> + specialist review agents</td>
+                        <td>Multi-angle PR review</td>
                     </tr>
                     <tr>
                         <td>frontend-design</td>
-                        <td>/frontend-design</td>
-                        <td>Production-grade UI development</td>
+                        <td>Skill Claude loads for UI work</td>
+                        <td>Production-grade interfaces</td>
                     </tr>
                 </table>
             </div>
-
-            <h3>Agent Teams</h3>
-
-            <div class="card">
-                <h4><span class="badge badge-new">New</span> Agent Teams (Experimental)</h4>
-                <p>Agent teams are Claude Code's new direction for multi-agent workflows. They replace loop-based
-                    plugins like ralph-loop with a more structured approach to background processing and parallel
-                    agent coordination.</p>
-                <p>Agent teams allow you to define specialized agents that work together on complex tasks,
-                    each with their own tools and context. This is an experimental feature &mdash; check the Claude Code
-                    documentation for the latest status.</p>
-            </div>
-
-            <h3>Skill Shortcuts</h3>
-
-            <p>Common workflow commands available in any project:</p>
-
-            <div class="table-wrapper">
-                <table>
-                    <tr>
-                        <th>Task</th>
-                        <th>Skill</th>
-                    </tr>
-                    <tr>
-                        <td>Commit changes</td>
-                        <td><code>/commit</code></td>
-                    </tr>
-                    <tr>
-                        <td>Commit, push, and create PR</td>
-                        <td><code>/commit-push-pr</code></td>
-                    </tr>
-                    <tr>
-                        <td>Review a PR</td>
-                        <td><code>/review-pr</code></td>
-                    </tr>
-                    <tr>
-                        <td>Build a UI component</td>
-                        <td><code>/frontend-design</code></td>
-                    </tr>
-                    <tr>
-                        <td>Clean deleted remote branches</td>
-                        <td><code>/clean_gone</code></td>
-                    </tr>
-                </table>
-            </div>
-
-            <div class="callout callout-info">
-                <strong>Note:</strong> The Playwright MCP server is also available for browser automation, testing,
-                and screenshots.
-            </div>
+            <p>Project-scoped MCP servers go in <code>.mcp.json</code> at the repo root; manage them with
+                <code>/mcp</code>.</p>
         </section>
 
         <!-- WORKFLOW -->
         <section id="workflow">
             <h2>Development Workflow</h2>
 
+            <h3>Give Claude a Way to Verify Its Work</h3>
+            <p>Tests, linters, type checkers and health checks are the biggest quality lever you have. When Claude
+                can run them, it fixes its own mistakes, and your job shifts from reviewing every line to reviewing
+                outcomes. That is why v5.0 adds a Commands table to CLAUDE.md.</p>
+
+            <h3>Plan First</h3>
+            <p>Press <strong>Shift+Tab</strong> to cycle permission modes: default, accept edits, plan (and auto,
+                when enabled). Start most non-trivial work in plan mode, iterate until the plan is right, then switch
+                to accept edits and let Claude build it. You can also type <code>/plan</code>.</p>
+
+            <h3>Models and Effort</h3>
+            <div class="table-wrapper">
+                <table>
+                    <tr>
+                        <th>Alias</th>
+                        <th>Model (Anthropic API)</th>
+                        <th>Use For</th>
+                    </tr>
+                    <tr>
+                        <td><code>fable</code></td>
+                        <td>Claude Fable 5.2</td>
+                        <td>The hardest problems</td>
+                    </tr>
+                    <tr>
+                        <td><code>opus</code></td>
+                        <td>Claude Opus 5.5</td>
+                        <td>Recommended default for coding</td>
+                    </tr>
+                    <tr>
+                        <td><code>sonnet</code></td>
+                        <td>Claude Sonnet 5.5</td>
+                        <td>Routine tasks, subagents</td>
+                    </tr>
+                    <tr>
+                        <td><code>haiku</code></td>
+                        <td>Claude Haiku 5.5</td>
+                        <td>Quick lookups, simple queries</td>
+                    </tr>
+                </table>
+            </div>
+            <p>Switch with <code>/model</code>; set reasoning depth with <code>/effort</code> (low, medium, high,
+                xhigh, max). On Bedrock or Vertex the aliases may map to older versions, so check
+                <code>/model</code>.</p>
+
             <h3>The Three Pillars</h3>
-
-            <p>Every production code change MUST include ALL THREE:</p>
-
             <div class="grid">
                 <div class="card">
                     <h4>1. Tests</h4>
                     <ul>
-                        <li>Run your test suite, aim for >80% coverage</li>
+                        <li>Aim for &gt;80% coverage on new code</li>
                         <li>Test success AND failure paths</li>
                         <li>Mock external dependencies</li>
                     </ul>
@@ -997,27 +1046,16 @@ paths:
                 </div>
             </div>
 
-            <div class="callout callout-warning">
-                <strong>NO EXCEPTIONS. NO SHORTCUTS.</strong> This discipline is what makes AI-assisted development
-                reliable and maintainable.
-            </div>
-
-            <h3>Session Continuity</h3>
-
-            <p>v4.0 relies on Claude Code's <strong>auto-memory</strong> for session continuity. Claude automatically
-                remembers context from previous sessions without manual logging.</p>
-
-            <h4>Manual Tracking (Optional)</h4>
-            <p>For projects that need explicit status tracking, <code>PROJECT_STATE.md</code> provides a system
-                status snapshot. Update it after completing features or deployments.</p>
-
-            <div class="callout callout-success">
-                <strong>Simplified:</strong> No more SESSION_LOG.md or CONTINUATION_GUIDE.md. Auto-memory handles
-                what those files used to do, and Claude already knows generic workflows like "how to fix a bug."
-            </div>
+            <h3>Longer and Parallel Work</h3>
+            <ul>
+                <li><strong>Subagents</strong> for research and review that would clutter the main context</li>
+                <li><strong>Worktrees</strong> (<code>claude --worktree</code>) to run several sessions on one repo without collisions</li>
+                <li><strong>Background agents</strong> and <code>claude agents</code> to manage sessions running in parallel</li>
+                <li><strong><code>/goal</code></strong> and <strong><code>/loop</code></strong> for work that runs until a condition holds or on an interval</li>
+                <li><strong>Agent teams</strong> remain experimental (<code>CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code>)</li>
+            </ul>
 
             <h3>Cloud-First Development</h3>
-
             <div class="callout callout-warning">
                 <h4>Never Hardcode Local Paths</h4>
                 <p>Use relative paths or environment variables. All code must work in containers.</p>
@@ -1036,29 +1074,24 @@ path = env_var("APP_ROOT", "/app")  # Use your language's equivalent</code></pre
             <h3>Project Structure</h3>
 
             <pre><code>MyProject/
-├── CLAUDE.md                  # Main session reference (~80 lines)
-├── CLAUDE.local.md            # Personal overrides (gitignored)
+├── CLAUDE.md                  # Main instructions (auto-loaded)
+├── CLAUDE.local.md            # Personal notes (gitignored, optional)
 ├── PROJECT_STATE.md           # System status
-├── src/                       # Source code
-├── tests/                     # Test files
-├── docs/                      # Documentation
-├── scripts/                   # Utility scripts
+├── .mcp.json                  # Project MCP servers (optional)
+├── src/  tests/  docs/  scripts/
 ├── .claude/
-│   ├── settings.json          # Permissions, hooks, MCP config
-│   ├── settings.local.json    # Personal overrides (gitignored)
-│   ├── rules/                 # Modular rule files
-│   │   ├── code-style.md      # Code conventions (src/**)
-│   │   └── testing.md         # Testing standards (tests/**)
-│   ├── hooks/                 # Custom hook scripts
-│   └── skills/
-│       └── commit/
-│           └── SKILL.md       # Commit skill (with frontmatter)
-└── .github/
-    └── workflows/
-        └── ci.yml             # CI pipeline template</code></pre>
+│   ├── settings.json          # Permissions & hooks (committed)
+│   ├── settings.local.json    # Personal settings (created by Claude Code)
+│   ├── rules/
+│   │   ├── code-style.md      # src/**
+│   │   └── testing.md         # tests/**
+│   ├── skills/
+│   │   └── commit/SKILL.md    # /commit
+│   └── agents/
+│       └── code-reviewer.md   # Review subagent
+└── .github/workflows/ci.yml   # CI template</code></pre>
 
             <h3>Key Files</h3>
-
             <div class="table-wrapper">
                 <table>
                     <tr>
@@ -1068,51 +1101,64 @@ path = env_var("APP_ROOT", "/app")  # Use your language's equivalent</code></pre
                     </tr>
                     <tr>
                         <td><code>CLAUDE.md</code></td>
-                        <td>Main instructions (auto-loaded)</td>
+                        <td>Team instructions (auto-loaded)</td>
                         <td>Yes</td>
                     </tr>
                     <tr>
                         <td><code>CLAUDE.local.md</code></td>
-                        <td>Personal overrides</td>
+                        <td>Personal notes</td>
                         <td>No</td>
                     </tr>
                     <tr>
                         <td><code>.claude/settings.json</code></td>
-                        <td>Shared config, hooks, permissions</td>
+                        <td>Shared permissions, hooks</td>
                         <td>Yes</td>
                     </tr>
                     <tr>
                         <td><code>.claude/settings.local.json</code></td>
-                        <td>Personal config overrides</td>
+                        <td>Personal settings</td>
                         <td>No</td>
                     </tr>
                     <tr>
                         <td><code>.claude/rules/*.md</code></td>
-                        <td>Modular, path-specific rules</td>
+                        <td>Modular, path-scoped rules</td>
                         <td>Yes</td>
+                    </tr>
+                    <tr>
+                        <td><code>.claude/skills/*/SKILL.md</code></td>
+                        <td>Project skills</td>
+                        <td>Yes</td>
+                    </tr>
+                    <tr>
+                        <td><code>.claude/agents/*.md</code></td>
+                        <td>Project subagents</td>
+                        <td>Yes</td>
+                    </tr>
+                    <tr>
+                        <td><code>~/.claude/projects/&lt;project&gt;/memory/</code></td>
+                        <td>Auto memory</td>
+                        <td>No (machine-local)</td>
                     </tr>
                 </table>
             </div>
 
             <h3>Resources</h3>
-
             <ul>
-                <li><a href="https://docs.anthropic.com/en/docs/claude-code"
-                        style="color: var(--accent); text-decoration: none;">Claude Code Documentation</a></li>
-                <li><a href="https://spec.modelcontextprotocol.io/"
-                        style="color: var(--accent); text-decoration: none;">MCP Specification</a></li>
-                <li><a href="https://github.com/modelcontextprotocol/servers"
-                        style="color: var(--accent); text-decoration: none;">MCP Server Registry</a></li>
-                <li><a href="https://github.com/s220284/claude-code-setup"
-                        style="color: var(--accent); text-decoration: none;">GitHub Repository</a></li>
+                <li><a href="https://code.claude.com/docs" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">Claude Code Documentation</a></li>
+                <li><a href="https://code.claude.com/docs/en/claude-directory" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">The .claude directory, explained</a></li>
+                <li><a href="https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">Claude Code Changelog</a></li>
+                <li><a href="https://github.com/anthropics/claude-plugins-official" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">Official Plugin Marketplace</a></li>
+                <li><a href="https://modelcontextprotocol.io" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">Model Context Protocol</a></li>
+                <li><a href="https://shellypalmer.com/2026/01/how-to-install-claude-code/" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">How to Install and Setup Claude Code (article)</a></li>
+                <li><a href="https://github.com/s220284/claude-code-setup" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">GitHub Repository</a></li>
             </ul>
         </section>
 
     </div>
 
     <footer>
-        <p>Claude Code Project Setup v4.0 - February 2026</p>
-        <p style="margin-top: 0.5rem;">Created by <a href="https://shellypalmer.com/ai">Shelly Palmer</a></p>
+        <p>Claude Code Project Setup v5.0 - December 2026</p>
+        <p style="margin-top: 0.5rem;">Created by <a href="https://shellypalmer.com/ai" target="_blank" rel="noopener">Shelly Palmer</a></p>
     </footer>
 
     <script>

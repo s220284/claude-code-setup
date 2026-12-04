@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Claude Code Project Setup Script v4.0
+# Claude Code Project Setup Script v5.0
 # Creates CLAUDE.md and supporting files for new projects
 #
 # Usage: ./setup-claude-project.sh [project_name] [project_description]
@@ -9,9 +9,12 @@
 #   ./setup-claude-project.sh MyApp "A web application for task management"
 #   ./setup-claude-project.sh  # Interactive mode
 #
-# Version: 4.0.0
-# Updated: February 2026
-# Changes: Hooks, modular rules, auto-memory, language-agnostic, slimmer CLAUDE.md
+# Version: 5.0.0
+# Updated: December 2026
+# Changes: correct @path imports (rules are no longer imported), skills replace
+#   commands, a sample subagent in .claude/agents/, namespaced plugin commands,
+#   built-in /code-review, /simplify, /goal, /loop and /schedule, portable sed
+#   (macOS and Linux)
 #
 
 set -e
@@ -25,7 +28,7 @@ CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
 echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}  Claude Code Project Setup v4.0${NC}"
+echo -e "${BLUE}  Claude Code Project Setup v5.0${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
@@ -57,6 +60,15 @@ fi
 # Get current date
 CURRENT_DATE=$(date +"%Y-%m-%d")
 
+# Portable in-place replace (works with BSD sed on macOS and GNU sed on Linux).
+# Escapes characters that are special in a sed replacement.
+replace_in_file() {
+    local file="$1" token="$2" value="$3"
+    local escaped
+    escaped=$(printf '%s' "$value" | sed -e 's/[\/&|]/\\&/g')
+    sed "s|$token|$escaped|g" "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+}
+
 # Determine project directory
 if [ -d "$PROJECT_NAME" ]; then
     PROJECT_DIR="$PROJECT_NAME"
@@ -81,8 +93,11 @@ echo -e "${BLUE}Creating Claude Code project files...${NC}"
 echo ""
 
 # ============================================================================
-# Create CLAUDE.md - Main Session Reference (~80-100 lines)
+# Create CLAUDE.md - Main Session Reference (well under 200 lines)
 # ============================================================================
+if [ -f CLAUDE.md ]; then
+    echo -e "${YELLOW}⊘ CLAUDE.md already exists, skipping (run /init to refresh it)${NC}"
+else
 cat > CLAUDE.md << 'CLAUDE_EOF'
 # CLAUDE.md
 
@@ -90,7 +105,7 @@ cat > CLAUDE.md << 'CLAUDE_EOF'
 
 ---
 
-## CRITICAL: Cloud-First Development
+## Cloud-First Development
 
 This application runs in cloud environments (AWS/GCP/Azure).
 
@@ -114,34 +129,33 @@ path = env_var("APP_ROOT", "/app")  # Use your language's equivalent
 
 Every production code change MUST include:
 
-1. **Tests** — Run your test suite, aim for >80% coverage, test success AND failure paths
-2. **Documentation** — Docstrings/comments for public APIs
-3. **Git Commits** — Conventional format with Co-Authored-By footer
+1. **Tests**: run the test suite, aim for >80% coverage, test success AND failure paths
+2. **Documentation**: docstrings/comments for public APIs
+3. **Git Commits**: conventional format with a Co-Authored-By footer
 
-No exceptions. No shortcuts.
-
----
-
-## Modular Documentation
-
-Detailed conventions live in `.claude/rules/` and are loaded automatically:
-
-- `@import .claude/rules/code-style.md` — coding conventions (path-filtered to `src/**`)
-- `@import .claude/rules/testing.md` — testing standards (path-filtered to `tests/**`)
-
-Add more rules files as your project grows. Use `paths:` frontmatter to scope rules to specific directories.
-
-> **Tip:** Run `/init` to let Claude analyze your codebase and generate additional project-specific instructions.
+Verify your own work: run the tests, the linter and the type checker before calling a task done.
 
 ---
 
-## Session Continuity
+## Commands
 
-Claude Code's **auto-memory** handles session context automatically. For manual tracking:
+<!-- Fill these in. Claude runs them to verify its work. -->
 
-| File | Purpose | Update When |
-|------|---------|-------------|
-| `PROJECT_STATE.md` | System status snapshot | After feature completion |
+| Task | Command |
+|------|---------|
+| Install | TODO |
+| Test | TODO |
+| Lint | TODO |
+| Run locally | TODO |
+
+---
+
+## Rules and Memory
+
+- Detailed conventions live in `.claude/rules/`. They load automatically; rules with `paths:` frontmatter load only when Claude touches matching files.
+- Claude Code's auto memory keeps its own notes across sessions (`/memory` to view or turn off).
+- `PROJECT_STATE.md` is the human-readable status snapshot. Update it after features ship.
+- @PROJECT_STATE.md
 
 ---
 
@@ -150,56 +164,44 @@ Claude Code's **auto-memory** handles session context automatically. For manual 
 ```
 PROJECT_NAME_PLACEHOLDER/
 ├── CLAUDE.md              # This file (auto-loaded)
-├── CLAUDE.local.md        # Personal overrides (gitignored)
+├── CLAUDE.local.md        # Personal notes (gitignored)
 ├── PROJECT_STATE.md       # System status
 ├── src/                   # Source code
 ├── tests/                 # Test files
 ├── docs/                  # Documentation
 ├── scripts/               # Utility scripts
 └── .claude/
-    ├── settings.json      # Shared configuration & hooks
-    ├── settings.local.json # Personal overrides (gitignored)
+    ├── settings.json      # Shared permissions & hooks
     ├── rules/             # Modular rule files
-    │   ├── code-style.md  # Coding conventions
-    │   └── testing.md     # Testing standards
-    └── skills/            # Custom skills
-        └── commit/        # Commit workflow skill
+    ├── skills/            # Project skills (/commit)
+    └── agents/            # Project subagents (code-reviewer)
 ```
 
 ---
 
-## Available Skills & Plugins
+## Skills, Agents & Plugins
 
-### Local Skills (`.claude/skills/`)
-
-- `/commit` — Git commit workflow with conventional format
-
-### Global Plugins
-
-| Plugin | Skills/Agents | Purpose |
-|--------|---------------|---------|
-| `commit-commands` | `/commit`, `/commit-push-pr`, `/clean_gone` | Git workflow automation |
-| `feature-dev` | `/feature-dev` | Guided feature development |
-| `pr-review-toolkit` | `/review-pr` + code-reviewer, silent-failure-hunter, type-design-analyzer | Comprehensive PR review |
-| `frontend-design` | `/frontend-design` | Production-grade UI development |
-
-> **Agent Teams** (experimental): For background multi-agent workflows, see Claude Code's agent teams feature — the successor to loop-based plugins.
+- `/commit`: local skill, conventional commit workflow
+- `code-reviewer`: local subagent, read-only review of a diff
+- Built in: `/code-review`, `/simplify`, `/security-review`, `/init`, `/goal`, `/loop`
+- Plugins: `/plugin` to browse; plugin commands are namespaced (e.g. `/commit-commands:commit-push-pr`)
 
 ---
 
 *Last updated: DATE_PLACEHOLDER*
 CLAUDE_EOF
 
-# Replace placeholders
-sed -i '' "s/PROJECT_NAME_PLACEHOLDER/$PROJECT_NAME/g" CLAUDE.md
-sed -i '' "s/PROJECT_DESC_PLACEHOLDER/$PROJECT_DESC/g" CLAUDE.md
-sed -i '' "s/DATE_PLACEHOLDER/$CURRENT_DATE/g" CLAUDE.md
+replace_in_file CLAUDE.md PROJECT_NAME_PLACEHOLDER "$PROJECT_NAME"
+replace_in_file CLAUDE.md PROJECT_DESC_PLACEHOLDER "$PROJECT_DESC"
+replace_in_file CLAUDE.md DATE_PLACEHOLDER "$CURRENT_DATE"
 
 echo -e "${GREEN}✓ Created CLAUDE.md${NC}"
+fi
 
 # ============================================================================
 # Create PROJECT_STATE.md
 # ============================================================================
+if [ ! -f PROJECT_STATE.md ]; then
 cat > PROJECT_STATE.md << EOF
 # $PROJECT_NAME - Project State
 
@@ -231,13 +233,13 @@ cat > PROJECT_STATE.md << EOF
 | File | Purpose | Do Not Break |
 |------|---------|--------------|
 | CLAUDE.md | Session reference | Yes |
-| .claude/settings.json | Configuration & hooks | Yes |
+| .claude/settings.json | Permissions & hooks | Yes |
 
 ---
 
 ## Recent Changes
 
-- $CURRENT_DATE: Project initialized with Claude Code setup v4.0
+- $CURRENT_DATE: Project initialized with Claude Code setup v5.0
 
 ---
 
@@ -251,11 +253,13 @@ None yet.
 
 Define initial project scope and requirements.
 EOF
-
 echo -e "${GREEN}✓ Created PROJECT_STATE.md${NC}"
+else
+echo -e "${YELLOW}⊘ PROJECT_STATE.md already exists, skipping${NC}"
+fi
 
 # ============================================================================
-# Create .claude/settings.json - Configuration with Hooks
+# Create .claude/settings.json - Permissions and Hooks
 # ============================================================================
 mkdir -p .claude
 
@@ -270,17 +274,19 @@ cat > .claude/settings.json << 'EOF'
     ],
     "deny": [
       "Read(.env)",
-      "Read(.env.*)"
+      "Read(.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)"
     ]
   },
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Write",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.file_path // empty' | xargs -I{} sh -c 'case \"{}\" in *.sh) sed -i \"\" \"s/\\r$//\" \"{}\" && chmod +x \"{}\" ;; esac'"
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.sh) tr -d '\\r' < \"$f\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\" && chmod +x \"$f\" ;; esac; exit 0"
           }
         ]
       }
@@ -291,7 +297,7 @@ cat > .claude/settings.json << 'EOF'
         "hooks": [
           {
             "type": "command",
-            "command": "osascript -e 'display notification \"Claude Code needs your attention\" with title \"Claude Code\"' 2>/dev/null || true"
+            "command": "osascript -e 'display notification \"Claude Code needs your attention\" with title \"Claude Code\"' 2>/dev/null || notify-send 'Claude Code' 'Claude Code needs your attention' 2>/dev/null || true"
           }
         ]
       }
@@ -301,17 +307,6 @@ cat > .claude/settings.json << 'EOF'
 EOF
 
 echo -e "${GREEN}✓ Created .claude/settings.json${NC}"
-
-# ============================================================================
-# Create .claude/settings.local.json - Personal overrides (gitignored)
-# ============================================================================
-cat > .claude/settings.local.json << 'EOF'
-{
-  "$schema": "https://json.schemastore.org/claude-code-settings.json"
-}
-EOF
-
-echo -e "${GREEN}✓ Created .claude/settings.local.json${NC}"
 
 # ============================================================================
 # Create .claude/rules/ - Modular rule files
@@ -329,9 +324,9 @@ paths:
 <!-- Customize these conventions for your language and project -->
 
 - Use consistent naming: `snake_case` for functions/variables, `PascalCase` for classes/types
-- Keep functions focused — one responsibility per function
+- Keep functions focused: one responsibility per function
 - Use environment variables for configuration, never hardcode secrets
-- Prefer explicit over implicit — avoid magic numbers, use named constants
+- Prefer explicit over implicit: avoid magic numbers, use named constants
 - Use parameterized queries for database operations (never string interpolation)
 EOF
 
@@ -358,57 +353,36 @@ EOF
 echo -e "${GREEN}✓ Created .claude/rules/testing.md${NC}"
 
 # ============================================================================
-# Create commit skill with YAML frontmatter
+# Create commit skill (skills replace .claude/commands/)
 # ============================================================================
 mkdir -p .claude/skills/commit
 
 cat > .claude/skills/commit/SKILL.md << 'EOF'
 ---
 name: commit
-description: Create properly formatted git commits
-user-invocable: true
+description: Create a properly formatted conventional git commit for the current changes
+disable-model-invocation: true
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git add *) Bash(git commit *)
 ---
 
 # Commit Skill
 
-**Purpose:** Create properly formatted git commits with consistent style.
-
----
-
-## When to Use
-
-- User explicitly asks to commit
-- After completing a feature or fix
-- When work reaches a logical checkpoint
+Create properly formatted git commits with consistent style.
+`disable-model-invocation: true` means this runs only when you type `/commit`.
 
 ## Blocking Gates
 
-1. Must have changes to commit (staged or unstaged)
-2. Must not have merge conflicts
-3. Tests should pass (if test suite exists)
+1. There must be changes to commit (staged or unstaged)
+2. There must be no merge conflicts
+3. Tests should pass (if a test suite exists)
 
 ## Steps
 
-1. **Check Status**
-   - Run `git status` to see all changes
-   - Run `git diff` to review unstaged changes
-   - Run `git diff --staged` to review staged changes
-
-2. **Review Recent Style**
-   - Run `git log --oneline -5` to see recent commit messages
-   - Match the project's commit message style
-
-3. **Stage Changes**
-   - Stage relevant files with `git add`
-   - Do NOT stage files that contain secrets
-
-4. **Generate Message**
-   - Use conventional commits format: `type: subject`
-   - Types: feat, fix, docs, refactor, test, chore
-   - Include body explaining what and why
-   - Add Co-Authored-By footer
-
-5. **Create Commit**
+1. **Check status**: `git status`, `git diff`, `git diff --staged`
+2. **Match style**: `git log --oneline -5`
+3. **Stage**: `git add` the relevant files. Never stage secrets.
+4. **Write the message**: conventional format `type: subject` (feat, fix, docs, refactor, test, chore), a body that explains what and why, and a Co-Authored-By footer
+5. **Commit** with a HEREDOC:
    ```bash
    git commit -m "$(cat <<'COMMIT_EOF'
    type: Short description
@@ -420,27 +394,48 @@ user-invocable: true
    COMMIT_EOF
    )"
    ```
-
-6. **Verify**
-   - Run `git status` to confirm commit succeeded
-   - Run `git log -1` to review the commit
+6. **Verify**: `git status` and `git log -1`
 
 ## Safety Rules
 
 - NEVER commit files containing secrets
 - NEVER use --force or --no-verify
 - NEVER amend pushed commits without explicit permission
-- ALWAYS use HEREDOC for multi-line messages
 EOF
 
 echo -e "${GREEN}✓ Created .claude/skills/commit/SKILL.md${NC}"
+
+# ============================================================================
+# Create a sample subagent
+# ============================================================================
+mkdir -p .claude/agents
+
+cat > .claude/agents/code-reviewer.md << 'EOF'
+---
+name: code-reviewer
+description: Reviews the current diff for bugs, missing tests and security problems. Use after finishing a feature and before committing.
+tools: Read, Grep, Glob, Bash
+model: sonnet
+---
+
+You are a senior code reviewer. You read; you never edit files.
+
+1. Run `git diff` (and `git diff --staged`) to see what changed.
+2. For each change, check: correctness and edge cases, error handling,
+   tests for success AND failure paths, hardcoded paths or secrets,
+   and consistency with `.claude/rules/`.
+3. Report findings ranked most severe first, each with file:line,
+   what breaks, and a concrete fix. Say plainly if you found nothing.
+EOF
+
+echo -e "${GREEN}✓ Created .claude/agents/code-reviewer.md${NC}"
 
 # ============================================================================
 # Create .gitignore
 # ============================================================================
 if [ ! -f .gitignore ]; then
 cat > .gitignore << 'EOF'
-# Claude Code local overrides
+# Claude Code personal files
 CLAUDE.local.md
 .claude/settings.local.json
 
@@ -503,13 +498,14 @@ fi
 # ============================================================================
 # Create directory structure
 # ============================================================================
-mkdir -p src tests docs scripts .claude/skills .claude/rules .claude/hooks .github/workflows
+mkdir -p src tests docs scripts .claude/skills .claude/rules .claude/agents .github/workflows
 
-echo -e "${GREEN}✓ Created directories: src/, tests/, docs/, scripts/, .claude/{skills,rules,hooks}/, .github/workflows/${NC}"
+echo -e "${GREEN}✓ Created directories: src/, tests/, docs/, scripts/, .claude/{skills,rules,agents}/, .github/workflows/${NC}"
 
 # ============================================================================
 # Create GitHub Actions workflow template (language-agnostic)
 # ============================================================================
+if [ ! -f .github/workflows/ci.yml ]; then
 cat > .github/workflows/ci.yml << 'EOF'
 name: CI
 
@@ -529,11 +525,11 @@ jobs:
       # TODO: Add your language-specific setup steps here
       # Examples:
       #   - uses: actions/setup-node@v4
-      #     with: { node-version: '20' }
+      #     with: { node-version: '22' }
       #   - uses: actions/setup-python@v5
       #     with: { python-version: '3.12' }
       #   - uses: actions/setup-go@v5
-      #     with: { go-version: '1.22' }
+      #     with: { go-version: '1.23' }
 
       - name: Install dependencies
         run: echo "TODO: Add your install command (npm ci, pip install -r requirements.txt, etc.)"
@@ -541,8 +537,10 @@ jobs:
       - name: Run tests
         run: echo "TODO: Add your test command (npm test, pytest -v, go test ./..., etc.)"
 EOF
-
 echo -e "${GREEN}✓ Created .github/workflows/ci.yml${NC}"
+else
+echo -e "${YELLOW}⊘ .github/workflows/ci.yml already exists, skipping${NC}"
+fi
 
 # ============================================================================
 # Initialize git if not already a repo
@@ -554,26 +552,15 @@ if [ ! -d .git ]; then
     if [ "$INIT_GIT" = "y" ] || [ "$INIT_GIT" = "Y" ]; then
         git init
         git add .
-        git commit -m "chore: Initialize project with Claude Code setup v4.0
+        git commit -m "chore: Initialize project with Claude Code setup v5.0
 
-Project Files:
-- CLAUDE.md - Session reference (slimmed down, language-agnostic)
-- PROJECT_STATE.md - Status tracking
-
-Configuration:
-- .claude/settings.json - Permissions, hooks (shell fixer, notifications)
-- .claude/settings.local.json - Personal overrides (gitignored)
-- .claude/rules/code-style.md - Path-specific code conventions
-- .claude/rules/testing.md - Path-specific testing standards
-- .claude/skills/commit/ - Commit skill with YAML frontmatter
-- .github/workflows/ci.yml - CI pipeline template
-
-v4.0 Changes:
-- Hooks: PostToolUse shell fixer, Notification alerts
-- Modular rules with path-specific frontmatter
-- Auto-memory replaces SESSION_LOG.md and CONTINUATION_GUIDE.md
-- Language-agnostic (no Python-specific references)
-- CLAUDE.md under 100 lines
+- CLAUDE.md: session reference (under 200 lines)
+- PROJECT_STATE.md: status tracking
+- .claude/settings.json: permissions and hooks
+- .claude/rules/: path-scoped code style and testing rules
+- .claude/skills/commit/: /commit skill
+- .claude/agents/code-reviewer.md: read-only review subagent
+- .github/workflows/ci.yml: CI pipeline template
 
 Co-Authored-By: Claude <noreply@anthropic.com>"
         echo -e "${GREEN}✓ Initialized git repository and made initial commit${NC}"
@@ -587,41 +574,24 @@ fi
 # ============================================================================
 echo ""
 echo -e "${BLUE}========================================${NC}"
-echo -e "${GREEN}  Setup Complete! (v4.0)${NC}"
+echo -e "${GREEN}  Setup Complete! (v5.0)${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
-echo -e "Created files:"
-echo -e "  ${GREEN}✓${NC} CLAUDE.md                     - Main session reference (slimmed)"
-echo -e "  ${GREEN}✓${NC} PROJECT_STATE.md              - System status tracking"
-echo -e "  ${GREEN}✓${NC} .claude/settings.json         - Permissions & hooks"
-echo -e "  ${GREEN}✓${NC} .claude/settings.local.json   - Personal overrides (gitignored)"
-echo -e "  ${GREEN}✓${NC} .claude/rules/code-style.md   - Code conventions (path-specific)"
-echo -e "  ${GREEN}✓${NC} .claude/rules/testing.md       - Testing standards (path-specific)"
-echo -e "  ${GREEN}✓${NC} .claude/skills/commit/SKILL.md - Commit skill"
-echo -e "  ${GREEN}✓${NC} .github/workflows/ci.yml      - CI pipeline template"
-echo -e "  ${GREEN}✓${NC} .gitignore                    - Git ignore rules"
-echo ""
-echo -e "Created directories:"
-echo -e "  ${GREEN}✓${NC} src/              - Source code"
-echo -e "  ${GREEN}✓${NC} tests/            - Test files"
-echo -e "  ${GREEN}✓${NC} docs/             - Documentation"
-echo -e "  ${GREEN}✓${NC} scripts/          - Utility scripts"
-echo -e "  ${GREEN}✓${NC} .claude/skills/   - Custom skills"
-echo -e "  ${GREEN}✓${NC} .claude/rules/    - Modular rule files"
-echo -e "  ${GREEN}✓${NC} .claude/hooks/    - Custom hooks"
-echo -e "  ${GREEN}✓${NC} .github/workflows/ - CI/CD"
-echo ""
-echo -e "${CYAN}v4.0 Highlights:${NC}"
-echo -e "  • Hooks — shell script fixer (PostToolUse) and notification alerts"
-echo -e "  • Modular rules — path-specific conventions in .claude/rules/"
-echo -e "  • Auto-memory — replaces SESSION_LOG.md and CONTINUATION_GUIDE.md"
-echo -e "  • Language-agnostic — no Python-specific references"
-echo -e "  • Slimmer CLAUDE.md — under 100 lines, focused on project-specific guidance"
-echo -e "  • Agent teams — noted as successor to loop-based plugins"
+echo -e "Created:"
+echo -e "  ${GREEN}✓${NC} CLAUDE.md                        - Main session reference"
+echo -e "  ${GREEN}✓${NC} PROJECT_STATE.md                 - System status tracking"
+echo -e "  ${GREEN}✓${NC} .claude/settings.json            - Permissions & hooks"
+echo -e "  ${GREEN}✓${NC} .claude/rules/code-style.md      - Code conventions (src/**)"
+echo -e "  ${GREEN}✓${NC} .claude/rules/testing.md         - Testing standards (tests/**)"
+echo -e "  ${GREEN}✓${NC} .claude/skills/commit/SKILL.md   - /commit skill"
+echo -e "  ${GREEN}✓${NC} .claude/agents/code-reviewer.md  - Review subagent"
+echo -e "  ${GREEN}✓${NC} .github/workflows/ci.yml         - CI pipeline template"
+echo -e "  ${GREEN}✓${NC} .gitignore                       - Git ignore rules"
 echo ""
 echo -e "${BLUE}Next steps:${NC}"
 echo -e "  1. cd $PROJECT_DIR"
-echo -e "  2. Customize .claude/rules/ for your language and framework"
-echo -e "  3. Run /init to generate codebase-specific instructions"
+echo -e "  2. Fill in the Commands table in CLAUDE.md"
+echo -e "  3. Customize .claude/rules/ for your language and framework"
 echo -e "  4. Start Claude Code: claude"
+echo -e "  5. Run /init so Claude can add codebase-specific instructions"
 echo ""
